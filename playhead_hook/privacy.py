@@ -53,18 +53,37 @@ def _mask_keyed(m: re.Match) -> str:
     return f"{m.group(1)}{m.group(2)}{m.group(1)}{m.group(3)}{MASK}"
 
 
+_PEM_BEGIN = re.compile(r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----")
+_PEM_END = re.compile(r"-----END [A-Z ]{0,40}PRIVATE KEY-----")
+_PEM_BODY = re.compile(r"(?:\s*+[A-Za-z0-9+/=]++(?=[\r\n]|\Z))*+")  # whole base64 lines only
+
+
+def _mask_pem(text: str) -> str:
+    """A PEM private key through its END line; one that was cut off, through
+    its base64 body. Each END is searched for once, so many BEGIN markers
+    can't make this quadratic."""
+    out, pos, ends_left = [], 0, True
+    for begin in _PEM_BEGIN.finditer(text):
+        if begin.start() < pos:
+            continue
+        end = _PEM_END.search(text, begin.end()) if ends_left else None
+        ends_left = end is not None
+        out += [text[pos:begin.start()], MASK]
+        pos = end.end() if end else _PEM_BODY.match(text, begin.end()).end()
+    return "".join(out) + text[pos:]
+
+
 _PATTERNS: list[tuple[re.Pattern, object]] = [
-    # A PEM private key, or the start of one that was cut off.
-    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:.*?-----END [A-Z ]*PRIVATE KEY-----|.*\Z)",
-                re.DOTALL), MASK),
-    # scheme://user:password@host
-    (re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.\-]{0,30}+://[^:/\s@]{1,256}+):([^@/\s]++)@"), rf"\1:{MASK}@"),
+    # scheme://user:password@host, and scheme://:password@host (Redis)
+    (re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.\-]{0,30}+://[^:/\s@]{0,256}+):([^@/\s]++)@"), rf"\1:{MASK}@"),
     # HTTP auth headers, quoted or not: everything after the colon.
     (re.compile(r"(?i)\b((?:proxy-)?authorization|x-api-key|x-auth-token|cookie|set-cookie)"
                 r"([\"']?\s*[:=]\s*[\"']?)[^\r\n\"']+"), rf"\1\2{MASK}"),
     (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"), rf"\1 {MASK}"),
-    # curl -u user:password
+    # curl -u user:password; sshpass -p password; mysql -ppassword
     (re.compile(r"((?:^|\s)(?:-u|--user)[\s=]+[^\s:]++):(\S+)"), rf"\1:{MASK}"),
+    (re.compile(r"(\bsshpass\b[^\n]{0,200}?\s-p)[ \t]*+(\S+)"), rf"\1 {MASK}"),
+    (re.compile(r"(\b(?:mysql|mysqldump|mysqladmin|mariadb)\b[^\n]{0,200}?\s-p)(\S+)"), rf"\1{MASK}"),
     (_FLAG, _mask_flag),
     (_KEYED, _mask_keyed),
     # Provider tokens that are secrets on sight.
@@ -72,12 +91,12 @@ _PATTERNS: list[tuple[re.Pattern, object]] = [
                 r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|"
                 r"xox[abposr]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|"
                 r"npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,})\b"), MASK),
-    # JSON Web Tokens.
-    (re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+"), MASK),
+    # JSON Web Tokens, matched only from the start of a token-character run.
+    (re.compile(r"(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{5,}+\.eyJ[A-Za-z0-9_-]{5,}+\.[A-Za-z0-9_-]++"), MASK),
 ]
 
 # KEY=value lines of a dotenv file: every value is masked, not only shaped ones.
-_DOTENV_LINE = re.compile(r"(?m)^(\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_.-]*\s*=\s*)\S.*$")
+_DOTENV_LINE = re.compile(r"(?m)^([ \t]*+(?:export[ \t]++)?[A-Za-z_][A-Za-z0-9_.-]*+[ \t]*+=[ \t]*+)\S.*$")
 _DOTENV_REF = re.compile(r"\.env\b")
 
 
@@ -95,6 +114,7 @@ def _mask_dotenv(text: str) -> str:
 
 
 def redact(text: str) -> str:
+    text = _mask_pem(text)
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
     return text

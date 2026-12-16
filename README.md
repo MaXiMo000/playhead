@@ -51,8 +51,8 @@ session.
 ## Record sessions live
 
 The `playhead-hook` command records each `Edit`, `Write`, `Bash` and
-`PowerShell` call as it happens, with the file read back from disk after the
-call. Add [`hooks/settings.snippet.json`](hooks/settings.snippet.json) to a
+`PowerShell` call as it happens, failed calls included, and with contents
+opted in, the file as read back from disk after the call. Add [`hooks/settings.snippet.json`](hooks/settings.snippet.json) to a
 project's `.claude/settings.json`, or to `~/.claude/settings.json` for every
 project.
 
@@ -81,9 +81,11 @@ playhead-import --receipts .custody/receipts --receipts receipts --sync
   A call Playhead didn't record gets a block of its own.
 - Each `receipt run` record becomes a shell block, in a session per watched
   directory.
-- Every record's sha256 is recomputed. A receipt edited after it was written
-  shows as `fail`, whatever it claims. Chain and signature checks stay with
-  `receipt verify`.
+- Every record's sha256 is recomputed, and a record whose content no longer
+  matches it shows as `fail`. That catches careless or accidental edits, not
+  deliberate ones: the hash has no key, so whoever edits a record can
+  recompute it. For tamper evidence, run `receipt verify` against its signed
+  ledger.
 
 ## What it records, and what it never records
 
@@ -102,10 +104,12 @@ git ignores it even when it sits inside a repository.
 | Whether the tool reported success; receipt's verdict, if imported | File contents over 2 MB (dropped whole, never cut mid-file) |
 
 Redaction covers secret-named `KEY=value` and `"key": "value"` pairs, HTTP
-auth and cookie headers, bearer tokens, `user:password@` URLs, `curl -u`,
-`--password`-style flags, common provider tokens (OpenAI, Anthropic, GitHub,
+auth and cookie headers, bearer tokens, `user:password@` and `:password@`
+URLs, `curl -u`, `sshpass -p`, `mysql -p`, `--password`-style flags, common
+provider tokens (OpenAI, Anthropic, GitHub,
 GitLab, Slack, Stripe, AWS, Google, npm, Hugging Face), JWTs and PEM private
-keys. An upload deletes the event from the data directory; the API keeps it.
+keys, including one cut off mid-body. An upload deletes the event from the
+data directory; the API keeps it.
 
 ## Configuration
 

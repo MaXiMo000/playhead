@@ -42,13 +42,25 @@ def health():
     return {"status": "ok"}
 
 
+RECEIPT_FIELDS = ("receipt_status", "receipt_detail")
+
+
 def _merge(row: models.Event, event: schemas.EventIn) -> None:
-    """The same tool_use_id arriving again only fills fields the row lacks.
-    Retried uploads and re-imports change nothing, while the hook's event and
-    receipt's verdict for one call combine into one row in either order."""
-    for field, value in event.model_dump().items():
-        if value is not None and getattr(row, field) is None:
-            setattr(row, field, value)
+    """A tool_use_id arriving again: retried uploads and re-imports change
+    nothing, and the hook's event and receipt's verdict for one call combine
+    into one row in either order. A receipt only adds its verdict. A recorded
+    event (hook or transcript) fills what the row lacks, and replaces what a
+    receipt alone had put there: a row with a verdict and no cwd came from a
+    receipt, since receipt's per-call records carry no working directory."""
+    incoming = event.model_dump()
+    if event.receipt_status is not None:
+        fields, replace = RECEIPT_FIELDS, False
+    else:
+        fields = [f for f in incoming if f not in RECEIPT_FIELDS]
+        replace = row.cwd is None and row.receipt_status is not None
+    for field in fields:
+        if incoming[field] is not None and (replace or getattr(row, field) is None):
+            setattr(row, field, incoming[field])
     row.is_anomalous = is_out_of_scope(row.cwd, row.file_path, row.tool_name)
 
 

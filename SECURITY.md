@@ -21,5 +21,7 @@ within a week.
   listed CORS origins, rate-limits writes, caps request bodies, and sends
   standard security headers. It is meant for a single user: the key is
   embedded in the built viewer.
-- Imported receipt records are hash-checked, and one changed after it was
-  written is shown as failed.
+- Imported receipt records are hash-checked, and one whose content no longer
+  matches its hash is shown as failed. The hash has no key, so this catches
+  accidental edits, not deliberate ones; `receipt verify` and its signed
+  ledger provide tamper evidence.

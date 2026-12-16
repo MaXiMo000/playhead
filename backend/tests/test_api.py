@@ -70,6 +70,20 @@ def test_hook_event_and_receipt_merge_in_either_order():
     assert statuses == ["pass", "fail"]
 
 
+def test_recorded_fields_win_over_a_receipts_in_either_order():
+    # A receipt carries a project-relative path and its own timing; the hook
+    # carries the absolute path and the call's real timing.
+    receipt = {**_receipt(0, "s-win"), "file_path": "a.py", "ts_start": 990.0, "ts_end": 999.0}
+    client.post("/events/batch", json=[receipt, _event(0, "s-win")])  # receipt first, one batch
+    client.post("/events", json=_event(1, "s-win"))
+    client.post("/events", json={**receipt, "tool_use_id": "s-win-1"})  # receipt second
+    client.post("/events", json={**_event(1, "s-win"), "after_content": "changed"})  # a later re-import
+    rows = client.get("/sessions/s-win/events").json()
+    assert [(r["file_path"], r["ts_start"], r["cwd"], r["receipt_status"]) for r in rows] == [
+        ("/repo/a.py", 1000.0, "/repo", "pass"), ("/repo/a.py", 1001.0, "/repo", "pass")]
+    assert rows[1]["after_content"] == "b"  # the first recording stays
+
+
 def test_receipt_status_must_be_one_of_receipts_three():
     assert client.post("/events", json=_receipt(0, "s-bad", "maybe")).status_code == 422
 

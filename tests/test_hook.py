@@ -109,6 +109,17 @@ class TestBashRoundTrip(unittest.TestCase):
             self.assertEqual((event["tool_name"], event["bash_command"]), ("PowerShell", "Get-Date"))
 
 
+class TestFailedCalls(unittest.TestCase):
+    def test_post_tool_use_failure_records_a_failed_call(self):
+        base = {"tool_name": "Bash", "tool_use_id": "toolu_f", "session_id": "s", "cwd": "."}
+        hook.pre_tool_use({**base, "hook_event_name": "PreToolUse", "tool_input": {"command": "false"}})
+        hook._HANDLERS["PostToolUseFailure"]({**base, "hook_event_name": "PostToolUseFailure",
+                                              "error": "exit code 1"})
+        event = json.loads((_spool("events") / "toolu_f.json").read_text())
+        self.assertEqual((event["bash_command"], event["tool_reported_success"]), ("false", False))
+        self.assertEqual(list(_spool("pending").glob("*.json")), [])
+
+
 class TestUnwatchedToolsAreIgnored(unittest.TestCase):
     def test_read_tool_writes_nothing(self):
         with tempfile.TemporaryDirectory() as cwd:

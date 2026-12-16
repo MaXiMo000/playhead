@@ -50,7 +50,7 @@ def pre_tool_use(event: dict) -> None:
     store.write(store.spool_dir("pending"), tool_use_id, state)
 
 
-def post_tool_use(event: dict) -> None:
+def post_tool_use(event: dict, failed: bool = False) -> None:
     tool_name = event.get("tool_name")
     if tool_name not in WATCHED_TOOLS:
         return
@@ -81,11 +81,15 @@ def post_tool_use(event: dict) -> None:
             ts_start=state["ts_start"], ts_end=ts_end, tool_response=tool_response,
         )
 
+    if failed:
+        result["tool_reported_success"] = False
     store.write(store.spool_dir("events"), tool_use_id, result)
     state_path.unlink(missing_ok=True)
 
 
-_HANDLERS = {"PreToolUse": pre_tool_use, "PostToolUse": post_tool_use}
+# Claude Code sends PostToolUseFailure, not PostToolUse, when a call fails.
+_HANDLERS = {"PreToolUse": pre_tool_use, "PostToolUse": post_tool_use,
+             "PostToolUseFailure": lambda event: post_tool_use(event, failed=True)}
 
 
 def main() -> int:

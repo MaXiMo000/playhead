@@ -15,15 +15,21 @@
 ### Added
 
 - Secret redaction before anything is written: key=value pairs with secret
-  names, auth headers, bearer tokens, credentialed URLs, `curl -u`,
-  `--password`-style flags, provider tokens, JWTs, PEM private keys, and every
-  value of a dotenv file. Text is capped at 64,000 characters.
+  names, auth headers, bearer tokens, credentialed URLs (Redis's
+  `:password@` too), `curl -u`, `sshpass -p`, `mysql -p`, `--password`-style
+  flags, provider tokens, JWTs, PEM private keys (complete or cut off), and
+  every value of a dotenv file. Text is capped at 64,000 characters.
+- Failed tool calls (`PostToolUseFailure`) are recorded as failed; add it to
+  existing hook settings (see `hooks/settings.snippet.json`).
 - `playhead-import --receipts DIR` shows
   [receipt](https://github.com/MaXiMo000/receipt)'s records on the timeline,
-  each record's sha256 checked.
+  each record's sha256 checked (an accidental-edit check; `receipt verify`
+  gives tamper evidence).
 - The viewer marks each block with receipt's verdict and works on phones.
 - Backend: `receipt_status` and `receipt_detail` columns, added to an
-  existing database on start; a repeated event fills only missing fields.
+  existing database on start. A repeated event changes nothing it already
+  has; a receipt only adds its verdict, and a recorded event replaces what a
+  receipt alone had put on a row.
 
 ### Fixed
 

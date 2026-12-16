@@ -12,9 +12,10 @@ Two record shapes are read:
   `{schema_version, receipt, sha256, written_at}`, shown as a shell block in
   a session per watched directory.
 
-Each record's sha256 is recomputed the way its writer computed it; a record
-changed after it was written is shown as `fail`, whatever it claims. The
-ledger chain and its signature are `receipt verify`'s job, not this one.
+Each record's sha256 is recomputed the way its writer computed it, and a
+record whose content no longer matches it is shown as `fail`. The hash has
+no key, so this catches accidental edits, not deliberate ones: tamper
+evidence is the signed ledger's job (`receipt verify`), not this one.
 """
 from __future__ import annotations
 
@@ -57,9 +58,11 @@ def _from_bundle(record: dict, stem: str) -> dict | None:
     scope = payload.get("declared_scope")
     tool = payload.get("tool_name") if isinstance(payload.get("tool_name"), str) else "unknown"
     success = payload.get("tool_reported_success")
+    tool_use_id = payload.get("tool_use_id")
     return _event(
         session_id=payload.get("session_id") if isinstance(payload.get("session_id"), str) else None,
-        tool_use_id=payload.get("tool_use_id") or f"receipt-{stem}", tool_name=tool,
+        tool_use_id=tool_use_id if isinstance(tool_use_id, str) and tool_use_id else f"receipt-{stem}",
+        tool_name=tool,
         ts_start=start, ts_end=end,
         file_path=scope[0] if isinstance(scope, list) and scope and isinstance(scope[0], str) else None,
         tool_reported_success=success if isinstance(success, bool) else None,

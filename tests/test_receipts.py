@@ -63,6 +63,14 @@ def test_a_record_changed_after_it_was_written_shows_as_fail(tmp_path):
     assert (tampered_run["receipt_status"], tampered_run["receipt_detail"][:15]) == ("fail", "sha256 mismatch")
 
 
+def test_a_bundle_without_a_usable_tool_use_id_gets_one_from_its_file_name(tmp_path):
+    record = json.loads((FIXTURES / "custody" / "toolu_01Demo01.json").read_text())
+    record["payload"]["tool_use_id"] = 42  # the sha256 no longer matches either
+    (tmp_path / "odd.json").write_text(json.dumps(record))
+    [event], _ = events_from_receipts(tmp_path)
+    assert (event["tool_use_id"], event["receipt_status"]) == ("receipt-odd", "fail")
+
+
 def test_other_files_are_skipped(tmp_path):
     (tmp_path / "notes.json").write_text('{"hello": 1}')
     (tmp_path / "broken.json").write_text("{not json")

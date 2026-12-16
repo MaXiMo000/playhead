@@ -39,6 +39,10 @@ SHAPED = [
     ("DB_PASS=plain-value-77", "plain-value-77"),
     ("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAAx\n-----END OPENSSH PRIVATE KEY-----",
      "b3BlbnNzaC1rZXktdjEAAAAAx"),
+    ("REDIS_URL=redis://:R3dis-pass-99@cache:6379/0", "R3dis-pass-99"),
+    ("sshpass -p Ssh-Pa55word ssh deploy@host", "Ssh-Pa55word"),
+    ("mysql -u root -pMy5ql-pw shop", "My5ql-pw"),
+    ("output cut mid-key: -----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAcutoff", "MIIEowIBAAKCAQEAcutoff"),
 ]
 # A dotenv value with no secret-looking shape: masked because of where it is.
 DOTENV = ("FEATURE_SEED=n0t-shaped-but-private", "n0t-shaped-but-private")
@@ -183,11 +187,19 @@ def test_oversized_file_content_is_dropped_not_cut(monkeypatch):
     assert (event["before_content"], event["after_content"]) == (None, "small")
 
 
-def test_redaction_stays_linear_on_hostile_lines():
-    for line in ("a-" * 1_000_000, "a." * 1_000_000, "a=b " * 500_000, " -a" * 600_000):
-        started = time.monotonic()
-        privacy.redact(line)
-        assert time.monotonic() - started < 10, line[:8]
+@pytest.mark.parametrize("unit", ["a-", "a.", "a=b ", " -a", "-eyJ", "\n", " \n", "sshpass ", "mysql ",
+                                  "-----BEGIN RSA PRIVATE KEY-----x"])
+def test_redaction_stays_linear_on_hostile_text(unit):
+    # 100 KB takes ~0.1 s when linear; a quadratic pattern takes seconds to minutes.
+    hostile = unit * (100_000 // len(unit))
+    started = time.monotonic()
+    privacy.clean({"bash_command": "cat .env", "bash_output": hostile})  # dotenv masking too
+    assert time.monotonic() - started < 2
+
+
+def test_a_private_key_marker_in_source_code_masks_only_the_marker():
+    source = 'MARKER = "-----BEGIN RSA PRIVATE KEY-----"\n\ndef parse(text):\n    return text\n'
+    assert privacy.redact(source) == 'MARKER = "[REDACTED]"\n\ndef parse(text):\n    return text\n'
 
 
 def test_a_crafted_tool_use_id_stays_inside_the_spool(playhead_home):
@@ -196,8 +208,10 @@ def test_a_crafted_tool_use_id_stays_inside_the_spool(playhead_home):
 
 
 def _git(cwd: pathlib.Path, *args: str) -> str:
+    # Without the developer's own git config, whose global ignore may list .env.
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-                          cwd=cwd, check=True, capture_output=True, text=True).stdout
+                          cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
 
 
 def _repo(path: pathlib.Path) -> pathlib.Path:
