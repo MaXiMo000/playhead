@@ -1,0 +1,20 @@
+{
+  "providence_version": 1,
+  "generated_at": 1797448543.1389802,
+  "tool": "custody",
+  "payload": {
+    "event": "PostToolUse",
+    "tool_name": "Write",
+    "tool_use_id": "toolu_01Demo05",
+    "session_id": "3f6c2a91-5d7e-4b8a-9c0d-1e2f3a4b5c6d",
+    "duration_ms": 1005,
+    "declared_scope": [
+      "app/rate_limit.py"
+    ],
+    "status": "pass",
+    "detail": "app/rate_limit.py created on disk, and matches exactly what Write reported writing",
+    "changed": "created",
+    "tool_reported_success": true
+  },
+  "sha256": "73ba0fcf3b444dd170f40e88b0e2e555593c2e8057400df9d10eb0c8e12c5f80"
+}

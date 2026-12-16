@@ -57,7 +57,7 @@
 }
 
 /* Body: persistent sidebar + main workspace, like an editor rather than a
-   page -- the layout the "not this flow" feedback asked for. */
+   page. */
 .app-body {
   display: flex;
   flex: 1;
@@ -115,6 +115,34 @@
 @media (max-width: 980px) {
   .workspace-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: the session list stacks above the workspace and the page scrolls. */
+@media (max-width: 760px) {
+  .app-root {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .app-body {
+    flex-direction: column;
+  }
+
+  .app-sidebar {
+    width: auto;
+    max-height: 40vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-main {
+    overflow: visible;
+    padding: 16px 12px 32px;
+  }
+
+  .app-subtitle {
+    display: none;
   }
 }
 
@@ -193,6 +221,14 @@
   background: rgba(251, 146, 60, 0.12);
   color: var(--warning);
   border: 1px solid rgba(251, 146, 60, 0.35);
+}
+
+.receipt-detail {
+  margin: -6px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
 }
 
 .bash-output-pane {

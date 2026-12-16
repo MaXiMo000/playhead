@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -22,6 +24,9 @@ class EventIn(BaseModel):
     bash_command: str | None = None
     bash_output: str | None = None
     tool_reported_success: bool | None = None
+    # receipt's own verdict on this call, from playhead-import --receipts.
+    receipt_status: Literal["pass", "fail", "unverified"] | None = None
+    receipt_detail: str | None = None
 
 
 class EventOut(EventIn):

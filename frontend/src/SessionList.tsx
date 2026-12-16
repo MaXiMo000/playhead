@@ -14,9 +14,8 @@ function formatDuration(seconds: number): string {
   return `${minutes}m ${Math.round(seconds % 60)}s`;
 }
 
-// Replaces the plain <select> from step 8a now that there's more than a
-// handful of sessions to pick from -- a searchable list with real metadata
-// (event count, when, how long) instead of an unlabeled id in a dropdown.
+// A searchable session list with metadata (event count, when, how long)
+// instead of an unlabeled id in a dropdown.
 export default function SessionList({ sessions, selectedSession, onSelect }: Props) {
   const [query, setQuery] = useState("");
 

@@ -73,21 +73,23 @@ def test_project_dir_matches_claude_codes_naming():
     assert project_dir("/home/me/my.app", home) == home / ".claude" / "projects" / "-home-me-my-app"
 
 
-def test_cli_spools_events_for_playhead_sync(tmp_path, monkeypatch, capsys):
+def test_cli_spools_events_for_playhead_sync(tmp_path, monkeypatch, capsys, playhead_home):
+    project = tmp_path / "project"
+    project.mkdir()
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("\n".join(LINES), encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.chdir(project)
     assert main([str(transcript)]) == 0
-    spooled = sorted(p.stem for p in (tmp_path / ".playhead" / "events").glob("*.json"))
+    spooled = sorted(p.stem for p in (playhead_home / "events").glob("*.json"))
     assert spooled == ["t1", "t2", "t3", "t4", "t6", "t7"]
     assert main([str(transcript)]) == 0  # importing twice overwrites, never duplicates
-    assert len(list((tmp_path / ".playhead" / "events").glob("*.json"))) == 6
+    assert len(list((playhead_home / "events").glob("*.json"))) == 6
     assert "6 event(s) spooled" in capsys.readouterr().out
+    assert list(project.iterdir()) == []  # nothing lands in the project
 
 
 def test_powershell_is_a_shell_too():
-    """Claude Code's PowerShell tool: same input and result shape as Bash.
-    147 calls in one Windows machine's transcripts were invisible before."""
+    """Claude Code's PowerShell tool: same input and result shape as Bash."""
     events = events_from_transcript([
         _use("p1", "PowerShell", {"command": "Get-ChildItem"}),
         _result("p1", {"stdout": "a.py", "stderr": "", "interrupted": False, "isImage": False}),

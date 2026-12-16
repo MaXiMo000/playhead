@@ -11,13 +11,11 @@ interface Props {
   eventKey: string;
 }
 
-// The single highest-leverage visual moment in Playhead, per the plan: not
-// a static red/green diff table, but insertions/deletions animating in
-// staggered by chunk so the whole edit reads as something that happened,
-// not something you have to parse. diffWordsWithSpace (not diffChars) is
-// used deliberately -- character-level diffing on real code produces noisy,
-// meaningless single-letter fragments; word-level chunks are what a human
-// actually perceives as "the part that changed."
+// Not a static red/green diff table: insertions and deletions animate in,
+// staggered by chunk, so the edit reads as something that happened.
+// diffWordsWithSpace rather than diffChars: character-level diffing on code
+// produces single-letter fragments; word-level chunks are what a reader
+// perceives as "the part that changed."
 export default function DiffTheater({ before, after, eventKey }: Props) {
   const [replayNonce, setReplayNonce] = useState(0);
 
@@ -32,17 +30,24 @@ export default function DiffTheater({ before, after, eventKey }: Props) {
         <span className="eyebrow">Diff theater</span>
         <button onClick={() => setReplayNonce((n) => n + 1)}>↻ Replay</button>
       </div>
-      <div className="diff-theater" key={`${eventKey}-${replayNonce}`}>
-        {parts.map((part, i) => (
-          <span
-            key={i}
-            className={part.added ? "diff-added" : part.removed ? "diff-removed" : "diff-same"}
-            style={part.added || part.removed ? { animationDelay: `${i * 35}ms` } : undefined}
-          >
-            {part.value}
-          </span>
-        ))}
-      </div>
+      {before === null && after === null ? (
+        <p className="diff-theater-empty">
+          File contents were not recorded. They are opt-in: set PLAYHEAD_RECORD_CONTENT=1 before a
+          session to replay its diffs.
+        </p>
+      ) : (
+        <div className="diff-theater" key={`${eventKey}-${replayNonce}`}>
+          {parts.map((part, i) => (
+            <span
+              key={i}
+              className={part.added ? "diff-added" : part.removed ? "diff-removed" : "diff-same"}
+              style={part.added || part.removed ? { animationDelay: `${i * 35}ms` } : undefined}
+            >
+              {part.value}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

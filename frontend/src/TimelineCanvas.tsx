@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { isShell, type PlayheadEvent } from "./api";
+import { isShell, type PlayheadEvent, type ReceiptStatus } from "./api";
 import "./TimelineCanvas.css";
 
 interface Props {
@@ -24,6 +24,13 @@ export const COLORS: Record<string, string> = {
   Edit: "#5b9dff",
   Write: "#a78bfa",
   Bash: "#f5a962",
+  "receipt run": "#2dd4bf",
+};
+
+const RECEIPT_COLORS: Record<ReceiptStatus, string> = {
+  pass: "#4ade80",
+  fail: "#f87171",
+  unverified: "#9aa2b6",
 };
 
 const BG_TOP = "#12151c";
@@ -128,10 +135,10 @@ export default function TimelineCanvas({ events, playheadTs, onScrub }: Props) {
         ctx.lineTo(gx, height);
         ctx.stroke();
       }
-      // Tick marks + anomaly spikes on the ruler itself
+      // Tick marks, with a spike for an anomaly or a failed receipt
       for (const ev of events) {
         const x = tsToX(ev.ts_start);
-        if (ev.is_anomalous) {
+        if (ev.is_anomalous || ev.receipt_status === "fail") {
           ctx.fillStyle = "#f87171";
           ctx.shadowColor = "rgba(248,113,113,0.7)";
           ctx.shadowBlur = 6;
@@ -207,6 +214,16 @@ export default function TimelineCanvas({ events, playheadTs, onScrub }: Props) {
             roundRectPath(ctx, x0, blockY, x1 - x0, blockH, BLOCK_RADIUS);
             ctx.stroke();
             ctx.setLineDash([]);
+          }
+          // receipt's verdict on this call: a seal on the block's corner
+          if (ev.receipt_status) {
+            ctx.beginPath();
+            ctx.arc(Math.min(x1 - 1, cssWidth - 6), blockY + 1, 4, 0, Math.PI * 2);
+            ctx.fillStyle = RECEIPT_COLORS[ev.receipt_status];
+            ctx.fill();
+            ctx.strokeStyle = BG_TOP;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
           }
         }
       });

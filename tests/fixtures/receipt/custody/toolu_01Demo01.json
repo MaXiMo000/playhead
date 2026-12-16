@@ -1,0 +1,20 @@
+{
+  "providence_version": 1,
+  "generated_at": 1797448530.445707,
+  "tool": "custody",
+  "payload": {
+    "event": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_use_id": "toolu_01Demo01",
+    "session_id": "3f6c2a91-5d7e-4b8a-9c0d-1e2f3a4b5c6d",
+    "duration_ms": 1201,
+    "declared_scope": [
+      "app/auth.py"
+    ],
+    "status": "pass",
+    "detail": "app/auth.py modified on disk, and matches exactly what Edit reported writing",
+    "changed": "modified",
+    "tool_reported_success": true
+  },
+  "sha256": "ece49e681791dbe14507a28feed48cb435df56bdda083a910643c665965af21c"
+}

@@ -1,23 +1,29 @@
-"""Run: python tests/test_hook.py
+"""Run: python -m pytest tests
 
-Real temp files, real pending-state files under a real cwd -- the same
-level custody's test_hook.py operates at, one level up from a real
-subprocess/stdin pipe (which needs the package actually installed).
+Real temp files and real pending-state files in a per-test recording home
+(conftest.py), one level up from a real subprocess/stdin pipe.
 """
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 from playhead_hook import hook
 
 
+def _spool(name: str) -> pathlib.Path:
+    return pathlib.Path(os.environ["PLAYHEAD_HOME"]) / name
+
+
 class TestEditRoundTrip(unittest.TestCase):
+    @mock.patch.dict(os.environ, {"PLAYHEAD_RECORD_CONTENT": "1"})
     def test_pre_then_post_writes_one_event_with_before_and_after(self):
         with tempfile.TemporaryDirectory() as cwd:
             file_path = str(pathlib.Path(cwd) / "auth.py")
@@ -38,7 +44,7 @@ class TestEditRoundTrip(unittest.TestCase):
                 "tool_response": {"success": True},
             })
 
-            events = list((pathlib.Path(cwd) / ".playhead" / "events").glob("*.json"))
+            events = list(_spool("events").glob("*.json"))
             self.assertEqual(len(events), 1)
             event = json.loads(events[0].read_text())
             self.assertEqual(event["before_content"], "old content")
@@ -46,8 +52,21 @@ class TestEditRoundTrip(unittest.TestCase):
             self.assertEqual(event["tool_reported_success"], True)
 
             # The pending state must be cleaned up after finalizing.
-            pending = list((pathlib.Path(cwd) / ".playhead" / "pending").glob("*.json"))
+            pending = list(_spool("pending").glob("*.json"))
             self.assertEqual(pending, [])
+            self.assertEqual([p.name for p in pathlib.Path(cwd).iterdir()], ["auth.py"])
+
+    def test_file_contents_are_not_recorded_unless_opted_in(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            file_path = str(pathlib.Path(cwd) / "auth.py")
+            pathlib.Path(file_path).write_text("old content")
+            base = {"tool_name": "Write", "tool_use_id": "toolu_w", "session_id": "s", "cwd": cwd}
+            hook.pre_tool_use({**base, "tool_input": {"file_path": file_path}})
+            pathlib.Path(file_path).write_text("new content")
+            hook.post_tool_use({**base, "tool_response": {}})
+            event = json.loads((_spool("events") / "toolu_w.json").read_text())
+            self.assertEqual((event["file_path"], event["before_content"], event["after_content"]),
+                             (file_path, None, None))
 
     def test_post_without_matching_pre_is_skipped_not_a_half_event(self):
         with tempfile.TemporaryDirectory() as cwd:
@@ -56,7 +75,7 @@ class TestEditRoundTrip(unittest.TestCase):
                 "tool_use_id": "toolu_orphan", "session_id": "sess_1", "cwd": cwd,
                 "tool_response": {"success": True},
             })
-            events_dir = pathlib.Path(cwd) / ".playhead" / "events"
+            events_dir = _spool("events")
             self.assertFalse(events_dir.exists() and any(events_dir.iterdir()))
 
 
@@ -73,7 +92,7 @@ class TestBashRoundTrip(unittest.TestCase):
                 "tool_use_id": "toolu_2", "session_id": "sess_1", "cwd": cwd,
                 "tool_response": {"stdout": "3 passed\n", "stderr": ""},
             })
-            events = list((pathlib.Path(cwd) / ".playhead" / "events").glob("*.json"))
+            events = list(_spool("events").glob("*.json"))
             self.assertEqual(len(events), 1)
             event = json.loads(events[0].read_text())
             self.assertEqual(event["bash_command"], "pytest -q")
@@ -86,8 +105,19 @@ class TestBashRoundTrip(unittest.TestCase):
                 handler = hook.pre_tool_use if kind == "PreToolUse" else hook.post_tool_use
                 handler({"hook_event_name": kind, "tool_name": "PowerShell", "tool_use_id": "toolu_ps",
                          "session_id": "sess_1", "cwd": cwd, **extra})
-            event = json.loads((pathlib.Path(cwd) / ".playhead" / "events" / "toolu_ps.json").read_text())
+            event = json.loads((_spool("events") / "toolu_ps.json").read_text())
             self.assertEqual((event["tool_name"], event["bash_command"]), ("PowerShell", "Get-Date"))
+
+
+class TestFailedCalls(unittest.TestCase):
+    def test_post_tool_use_failure_records_a_failed_call(self):
+        base = {"tool_name": "Bash", "tool_use_id": "toolu_f", "session_id": "s", "cwd": "."}
+        hook.pre_tool_use({**base, "hook_event_name": "PreToolUse", "tool_input": {"command": "false"}})
+        hook._HANDLERS["PostToolUseFailure"]({**base, "hook_event_name": "PostToolUseFailure",
+                                              "error": "exit code 1"})
+        event = json.loads((_spool("events") / "toolu_f.json").read_text())
+        self.assertEqual((event["bash_command"], event["tool_reported_success"]), ("false", False))
+        self.assertEqual(list(_spool("pending").glob("*.json")), [])
 
 
 class TestUnwatchedToolsAreIgnored(unittest.TestCase):
@@ -98,7 +128,7 @@ class TestUnwatchedToolsAreIgnored(unittest.TestCase):
                 "tool_use_id": "toolu_3", "session_id": "sess_1", "cwd": cwd,
                 "tool_input": {"file_path": "whatever.py"},
             })
-            self.assertFalse((pathlib.Path(cwd) / ".playhead").exists())
+            self.assertFalse(_spool("pending").exists())
 
 
 class TestMainNeverRaises(unittest.TestCase):

@@ -1,0 +1,37 @@
+{
+  "receipt": {
+    "cache": [],
+    "changes": {
+      "added": [],
+      "mode_changed": [],
+      "modified": [
+        "app/auth.py",
+        "app/payments.py"
+      ],
+      "removed": [],
+      "renamed": []
+    },
+    "command": [
+      "python3",
+      "-c",
+      "import pathlib\nfor p in ('app/auth.py', 'app/payments.py'):\n    f = pathlib.Path(p); f.write_text('# tidied\\n' + f.read_text())\nprint('tidied 2 files')"
+    ],
+    "declared_paths": [
+      "app/auth.py"
+    ],
+    "detail": "touched 1 undeclared file(s): app/payments.py",
+    "exit_code": 0,
+    "seconds": 0.102,
+    "status": "fail",
+    "stderr": "",
+    "stdout": "tidied 2 files\n",
+    "task": "tidy imports",
+    "unexpected": [
+      "app/payments.py"
+    ],
+    "watch_dir": "."
+  },
+  "schema_version": 1,
+  "sha256": "8acaece8c4addab0eff315d4974552c547d3e1d379a2ac1d059432f53c1e56c0",
+  "written_at": 1797448551.743327
+}

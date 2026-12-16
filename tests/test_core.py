@@ -1,4 +1,4 @@
-"""Run: python tests/test_core.py
+"""Run: python -m pytest tests
 
 core.py is pure aside from read_file_text()'s single filesystem read -- no
 stdin/stdout. test_hook.py covers the stdin/stdout glue and real pending
@@ -6,10 +6,12 @@ files.
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
@@ -49,6 +51,7 @@ class TestReadFileText(unittest.TestCase):
 
 
 class TestBuildEditEvent(unittest.TestCase):
+    @mock.patch.dict(os.environ, {"PLAYHEAD_RECORD_CONTENT": "1"})
     def test_captures_before_and_reads_after_fresh(self):
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
             f.write("after")
@@ -98,8 +101,8 @@ class TestBuildBashEvent(unittest.TestCase):
         self.assertIsNone(event["file_path"])
 
     def test_success_is_always_none_bash_has_no_such_field(self):
-        # Bash's own Output object has no `success` field at all -- confirmed
-        # in custody's README, not guessed -- so this must never invent one.
+        # Bash's own Output object has no `success` field at all, so this
+        # must never invent one.
         event = core.build_bash_event(
             command="rm -rf /tmp/x", tool_use_id="toolu_5", session_id="sess_1",
             cwd="/repo", ts_start=1.0, ts_end=1.5, tool_response={"stdout": "", "stderr": ""},
