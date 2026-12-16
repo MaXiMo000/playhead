@@ -24,6 +24,14 @@
   max-height: 420px;
 }
 
+.diff-theater-empty {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .diff-same {
   color: #b8bdca;
 }

@@ -24,7 +24,7 @@ import pathlib
 import re
 import sys
 
-from .core import MAX_CONTENT_BYTES
+from . import store
 
 SHELLS = {"Bash", "PowerShell"}
 TOOLS = {"Edit", "Write", "MultiEdit"} | SHELLS
@@ -37,12 +37,6 @@ def _ts(value) -> float | None:
         return datetime.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
     except ValueError:
         return None
-
-
-def _cap(text):
-    if not isinstance(text, str) or len(text.encode("utf-8", errors="replace")) > MAX_CONTENT_BYTES:
-        return None
-    return text
 
 
 def _apply_edits(original: str | None, edits: list) -> str | None:
@@ -106,16 +100,16 @@ def events_from_transcript(lines) -> list[dict]:
         if name in SHELLS:
             event["bash_command"] = inputs.get("command")
             output = "\n".join(p for p in (tur.get("stdout"), tur.get("stderr")) if p) or None
-            event["bash_output"] = _cap(output)
+            event["bash_output"] = output
         else:
             original = tur.get("originalFile")
             event["file_path"] = inputs.get("file_path")
-            event["before_content"] = _cap(original)
+            event["before_content"] = original if isinstance(original, str) else None
             if name == "Write":
-                event["after_content"] = _cap(inputs.get("content"))
+                event["after_content"] = inputs.get("content")
             elif success:
                 edits = inputs.get("edits") if name == "MultiEdit" else [inputs]
-                event["after_content"] = _cap(_apply_edits(original, edits or []))
+                event["after_content"] = _apply_edits(original, edits or [])
         events.append(event)
     return events
 
@@ -128,14 +122,13 @@ def project_dir(cwd: str, home: pathlib.Path | None = None) -> pathlib.Path:
     return home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", cwd)
 
 
-def spool(events: list[dict], cwd: str) -> int:
-    """Write events where the hook would have, for playhead-sync to upload.
-    Keyed by tool_use_id, so importing a session twice doesn't duplicate it
-    (and the backend is idempotent on tool_use_id too)."""
-    out = pathlib.Path(cwd) / ".playhead" / "events"
-    out.mkdir(parents=True, exist_ok=True)
+def spool(events: list[dict]) -> int:
+    """Write events where the hook does, for playhead-sync to upload, through
+    the same redaction and content opt-in. Keyed by tool_use_id, so importing
+    a session twice doesn't duplicate it (the backend is idempotent too)."""
+    out = store.spool_dir("events")
     for event in events:
-        (out / f"{event['tool_use_id']}.json").write_text(json.dumps(event), encoding="utf-8")
+        store.write(out, event["tool_use_id"], event)
     return len(events)
 
 
@@ -172,12 +165,12 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as exc:
             print(f"playhead-import: {path}: {exc}", file=sys.stderr)
             return 1
-        total += spool(events, cwd)
+        total += spool(events)
         print(f"{path.name}: {len(events)} event(s)")
-    print(f"playhead-import: {total} event(s) spooled to .playhead/events/")
+    print(f"playhead-import: {total} event(s) spooled to {store.spool_dir('events')}")
     if args.sync:
         from .sync import DEFAULT_API_URL, sync_once
-        sent, failed = sync_once(cwd, os.environ.get("PLAYHEAD_API_URL", DEFAULT_API_URL),
+        sent, failed = sync_once(os.environ.get("PLAYHEAD_API_URL", DEFAULT_API_URL),
                                  os.environ.get("PLAYHEAD_API_KEY"))
         print(f"playhead-sync: {sent} event(s) sent, {failed} failed")
         return 1 if failed else 0

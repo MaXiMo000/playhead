@@ -2,18 +2,14 @@
 
 No stdin/stdout -- hook.py does that glue. This module only turns
 already-gathered before/after facts into the JSON event Playhead's backend
-expects, so it can be tested with plain strings and dicts, the same split
-custody's core.py uses.
+expects, so it can be tested with plain strings and dicts. Nothing here is
+written to disk: store.write() redacts and caps every record first.
 """
 from __future__ import annotations
 
 import pathlib
 
-# A generated file or a huge log dump isn't something the diff-theater UI
-# needs verbatim -- past this size the content is dropped, not truncated
-# silently mid-line, so the frontend can render an explicit "too large to
-# display" state instead of a corrupted diff.
-MAX_CONTENT_BYTES = 2_000_000
+from .privacy import MAX_CONTENT_BYTES, record_content
 
 
 def read_file_text(path: str) -> str | None:
@@ -41,8 +37,9 @@ def build_edit_event(*, file_path: str, before_content: str | None, tool_name: s
                       ts_start: float, ts_end: float, tool_response) -> dict:
     """Edit/Write: the after-content is read fresh here (post-call), the
     before-content was captured by hook.py's PreToolUse handler before the
-    call ran -- that's the one fact that can't be reconstructed later."""
-    after_content = read_file_text(file_path)
+    call ran -- that's the one fact that can't be reconstructed later. Both
+    are read only when content recording is opted into."""
+    after_content = read_file_text(file_path) if record_content() else None
     # Claude Code only sends PostToolUse after a tool succeeded (failures are
     # PostToolUseFailure), and real Edit/Write responses carry no `success`
     # field -- measured live. Reading .get("success") left every event None.

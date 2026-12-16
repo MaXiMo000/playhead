@@ -1,4 +1,4 @@
-"""Run: python tests/test_core.py
+"""Run: python -m pytest tests
 
 core.py is pure aside from read_file_text()'s single filesystem read -- no
 stdin/stdout. test_hook.py covers the stdin/stdout glue and real pending
@@ -6,10 +6,12 @@ files.
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
@@ -49,6 +51,7 @@ class TestReadFileText(unittest.TestCase):
 
 
 class TestBuildEditEvent(unittest.TestCase):
+    @mock.patch.dict(os.environ, {"PLAYHEAD_RECORD_CONTENT": "1"})
     def test_captures_before_and_reads_after_fresh(self):
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
             f.write("after")

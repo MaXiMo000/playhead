@@ -32,17 +32,24 @@ export default function DiffTheater({ before, after, eventKey }: Props) {
         <span className="eyebrow">Diff theater</span>
         <button onClick={() => setReplayNonce((n) => n + 1)}>↻ Replay</button>
       </div>
-      <div className="diff-theater" key={`${eventKey}-${replayNonce}`}>
-        {parts.map((part, i) => (
-          <span
-            key={i}
-            className={part.added ? "diff-added" : part.removed ? "diff-removed" : "diff-same"}
-            style={part.added || part.removed ? { animationDelay: `${i * 35}ms` } : undefined}
-          >
-            {part.value}
-          </span>
-        ))}
-      </div>
+      {before === null && after === null ? (
+        <p className="diff-theater-empty">
+          File contents were not recorded. They are opt-in: set PLAYHEAD_RECORD_CONTENT=1 before a
+          session to replay its diffs.
+        </p>
+      ) : (
+        <div className="diff-theater" key={`${eventKey}-${replayNonce}`}>
+          {parts.map((part, i) => (
+            <span
+              key={i}
+              className={part.added ? "diff-added" : part.removed ? "diff-removed" : "diff-same"}
+              style={part.added || part.removed ? { animationDelay: `${i * 35}ms` } : undefined}
+            >
+              {part.value}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

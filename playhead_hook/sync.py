@@ -1,8 +1,9 @@
-"""Uploads spooled events from `.playhead/events/` to the Playhead backend.
+"""Uploads spooled events (store.py) to the Playhead backend.
 
 Deliberately separate from hook.py: the hook must never make a network call
 (it runs synchronously inside the agent's turn), so uploading happens later,
 on demand, run by a human or a scheduled task -- not by the hook itself.
+An uploaded event is deleted from the spool: the backend holds it.
 """
 from __future__ import annotations
 
@@ -13,17 +14,11 @@ import sys
 
 import requests
 
+from . import store
+
 # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and each
 # new connection to an IPv4-only server waited ~2s (measured).
 DEFAULT_API_URL = "http://127.0.0.1:8000"
-
-
-def _events_dir(cwd: str) -> pathlib.Path:
-    return pathlib.Path(cwd) / ".playhead" / "events"
-
-
-def _sent_dir(cwd: str) -> pathlib.Path:
-    return pathlib.Path(cwd) / ".playhead" / "sent"
 
 
 # Under the backend's 5MB body cap and 100-event batch limit, with room to spare.
@@ -37,7 +32,7 @@ def _batches(paths: list[pathlib.Path]):
     group, payloads, size = [], [], 0
     for path in paths:
         try:
-            payload = json.loads(path.read_text())
+            payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             print(f"playhead-sync: skipping unreadable {path.name}: {exc}", file=sys.stderr)
             continue
@@ -52,27 +47,19 @@ def _batches(paths: list[pathlib.Path]):
         yield group, payloads
 
 
-def sync_once(cwd: str, api_url: str, api_key: str | None = None) -> tuple[int, int]:
-    """Uploads every event file in `.playhead/events/`, moving each to
-    `.playhead/sent/` once the backend has it. Returns (sent_count,
-    failed_count). A file that fails to upload is left in place -- the next
-    run retries it, rather than the event being silently dropped.
+def sync_once(api_url: str, api_key: str | None = None) -> tuple[int, int]:
+    """Uploads every spooled event, deleting each once the backend has it.
+    Returns (sent_count, failed_count). A file that fails to upload is left
+    in place -- the next run retries it, rather than the event being
+    silently dropped.
 
     Sends batches to /events/batch; against a backend that predates it
     (404), falls back to one POST /events per event."""
-    events_dir = _events_dir(cwd)
-    if not events_dir.exists():
-        return 0, 0
-
-    sent_dir = _sent_dir(cwd)
+    events_dir = store.spool_dir("events")
     sent, failed = 0, 0
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     batch_supported = True
     http = requests.Session()  # one connection for the whole upload
-
-    def mark_sent(path: pathlib.Path) -> None:
-        sent_dir.mkdir(parents=True, exist_ok=True)
-        path.replace(sent_dir / path.name)
 
     for paths, payloads in _batches(sorted(events_dir.glob("*.json"))):
         if batch_supported:
@@ -83,7 +70,7 @@ def sync_once(cwd: str, api_url: str, api_key: str | None = None) -> tuple[int, 
                 else:
                     response.raise_for_status()
                     for path in paths:
-                        mark_sent(path)
+                        path.unlink(missing_ok=True)
                     sent += len(paths)
                     continue
             except requests.RequestException as exc:
@@ -98,17 +85,20 @@ def sync_once(cwd: str, api_url: str, api_key: str | None = None) -> tuple[int, 
                 print(f"playhead-sync: failed to send {path.name}: {exc}", file=sys.stderr)
                 failed += 1
                 continue
-            mark_sent(path)
+            path.unlink(missing_ok=True)
             sent += 1
 
     return sent, failed
 
 
 def main() -> int:
-    cwd = os.getcwd()
+    if (pathlib.Path.cwd() / ".playhead").is_dir():
+        print("playhead-sync: ./.playhead/ was written by playhead-hook 0.1, unredacted and "
+              "inside this project; review and delete it (recordings now live in "
+              f"{store.home()})", file=sys.stderr)
     api_url = os.environ.get("PLAYHEAD_API_URL", DEFAULT_API_URL)
     api_key = os.environ.get("PLAYHEAD_API_KEY")
-    sent, failed = sync_once(cwd, api_url, api_key)
+    sent, failed = sync_once(api_url, api_key)
     print(f"playhead-sync: {sent} event(s) sent, {failed} failed")
     return 1 if failed else 0
 
