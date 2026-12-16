@@ -40,6 +40,11 @@ class TestIsOutOfScope(unittest.TestCase):
     def test_bash_is_never_flagged_no_declared_scope_exists(self):
         self.assertFalse(is_out_of_scope("/repo", "/etc/passwd", "Bash"))
 
+    def test_relative_paths_are_relative_to_cwd(self):
+        self.assertFalse(is_out_of_scope("/repo", "src/auth.py", "Edit"))
+        self.assertFalse(is_out_of_scope("C:\\repo", "src\\auth.py", "Write"))
+        self.assertTrue(is_out_of_scope("/repo", "../other/auth.py", "Edit"))
+
     def test_missing_cwd_or_file_path_is_not_guessed_as_anomalous(self):
         self.assertFalse(is_out_of_scope(None, "/etc/passwd", "Edit"))
         self.assertFalse(is_out_of_scope("/repo", None, "Edit"))

@@ -7,6 +7,8 @@ import BlastRadiusMap from "./BlastRadiusMap";
 import SessionList from "./SessionList";
 import "./App.css";
 
+const RECEIPT_PILL = { pass: "pill-success", fail: "pill-fail", unverified: "pill-unverified" };
+
 function activeEventIndex(events: PlayheadEvent[], playheadTs: number): number {
   if (events.length === 0) return -1;
   let idx = 0;
@@ -91,18 +93,24 @@ export default function App() {
                           {active.tool_name} — {active.file_path ?? active.bash_command}
                         </span>
                         {active.tool_reported_success === true && (
-                          <span className="pill pill-success">success</span>
+                          <span className="pill pill-success">claims success</span>
                         )}
                         {active.tool_reported_success === false && (
-                          <span className="pill pill-fail">failed</span>
+                          <span className="pill pill-fail">claims failure</span>
                         )}
                         {active.tool_reported_success === null && (
-                          <span className="pill pill-unverified">unverified</span>
+                          <span className="pill pill-unverified">no claim</span>
                         )}
                         {active.is_anomalous && (
                           <span className="pill pill-anomaly">⚠ outside working directory</span>
                         )}
+                        {active.receipt_status && (
+                          <span className={`pill ${RECEIPT_PILL[active.receipt_status]}`}>
+                            receipt: {active.receipt_status}
+                          </span>
+                        )}
                       </div>
+                      {active.receipt_detail && <p className="receipt-detail">{active.receipt_detail}</p>}
                       {isShell(active) ? (
                         <pre className="bash-output-pane">{active.bash_output ?? "(no output)"}</pre>
                       ) : (

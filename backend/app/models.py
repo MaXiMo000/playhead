@@ -1,5 +1,6 @@
-"""The `events` table -- one row per Edit/Write/Bash tool call, matching the
-JSON schema playhead_hook.core builds and playhead-sync uploads verbatim."""
+"""The `events` table -- one row per tool call, matching the JSON schema
+playhead_hook builds and playhead-sync uploads verbatim. A call recorded by
+the Playhead hook and proven by a receipt shares one row (receipt_*)."""
 from __future__ import annotations
 
 from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, func
@@ -27,6 +28,8 @@ class Event(Base):
     bash_command: Mapped[str | None] = mapped_column(Text, nullable=True)
     bash_output: Mapped[str | None] = mapped_column(Text, nullable=True)
     tool_reported_success: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    receipt_status: Mapped[str | None] = mapped_column(String, nullable=True)
+    receipt_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Computed at ingestion time by anomaly.is_out_of_scope(), not derived
     # on every read -- it depends only on cwd/file_path/tool_name, which
     # never change after insert, so there's nothing to keep in sync.

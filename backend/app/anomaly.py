@@ -7,6 +7,8 @@ them against the wrong filesystem context.
 """
 from __future__ import annotations
 
+import re
+
 
 def _normalize(path: str) -> str:
     # Case-folded because Windows paths are case-insensitive: matching
@@ -18,10 +20,11 @@ def _normalize(path: str) -> str:
 
 
 def is_out_of_scope(cwd: str | None, file_path: str | None, tool_name: str) -> bool:
-    """Edit/Write only. Bash gets no declared scope at all -- the same
-    floor custody uses for it -- so it is never flagged here: observed,
-    not judged. Missing cwd or file_path means there's nothing to compare
-    against, so this returns False (unflagged) rather than guessing."""
+    """Edit/Write only. A shell command declares no scope, so it is never
+    flagged here: observed, not judged. Missing cwd or file_path means
+    there's nothing to compare against, so this returns False (unflagged)
+    rather than guessing. A relative path is relative to cwd: in scope
+    unless it climbs out with "../"."""
     if tool_name not in ("Edit", "Write"):
         return False
     if not cwd or not file_path:
@@ -29,4 +32,6 @@ def is_out_of_scope(cwd: str | None, file_path: str | None, tool_name: str) -> b
 
     cwd_n = _normalize(cwd)
     file_n = _normalize(file_path)
+    if not re.match(r"/|[a-z]:", file_n):
+        return file_n == ".." or file_n.startswith("../")
     return not (file_n == cwd_n or file_n.startswith(cwd_n + "/"))

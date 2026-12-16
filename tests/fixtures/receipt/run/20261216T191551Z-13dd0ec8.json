@@ -1,0 +1,34 @@
+{
+  "receipt": {
+    "cache": [],
+    "changes": {
+      "added": [],
+      "mode_changed": [],
+      "modified": [
+        "app/auth.py"
+      ],
+      "removed": [],
+      "renamed": []
+    },
+    "command": [
+      "python3",
+      "-c",
+      "p='app/auth.py'; open(p, 'a').write('\\n')"
+    ],
+    "declared_paths": [
+      "app/auth.py"
+    ],
+    "detail": "touched only what was declared (1 file(s))",
+    "exit_code": 0,
+    "seconds": 0.058,
+    "status": "pass",
+    "stderr": "",
+    "stdout": "",
+    "task": "format auth",
+    "unexpected": [],
+    "watch_dir": "."
+  },
+  "schema_version": 1,
+  "sha256": "0070bacf687f4c994084780756863c86a1521dd73284f0cd4302eb5973e5ca70",
+  "written_at": 1797448551.52674
+}

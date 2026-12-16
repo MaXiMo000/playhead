@@ -17,9 +17,12 @@ export interface SessionSummary {
   ended_at: number;
 }
 
-// Claude Code's two shell tools: same command in, same stdout/stderr out.
-export const isShell = (ev: { tool_name: string }) =>
-  ev.tool_name === "Bash" || ev.tool_name === "PowerShell";
+// Agent shell tools (Claude Code's Bash and PowerShell, Cursor's Shell) and
+// commands wrapped by `receipt run`: a command in, stdout/stderr out.
+const SHELLS = new Set(["Bash", "PowerShell", "Shell", "receipt run"]);
+export const isShell = (ev: { tool_name: string }) => SHELLS.has(ev.tool_name);
+
+export type ReceiptStatus = "pass" | "fail" | "unverified";
 
 export interface PlayheadEvent {
   id: number;
@@ -35,6 +38,8 @@ export interface PlayheadEvent {
   bash_command: string | null;
   bash_output: string | null;
   tool_reported_success: boolean | null;
+  receipt_status: ReceiptStatus | null;
+  receipt_detail: string | null;
   is_anomalous: boolean;
 }
 

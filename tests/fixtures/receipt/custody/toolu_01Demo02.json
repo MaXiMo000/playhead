@@ -1,0 +1,24 @@
+{
+  "providence_version": 1,
+  "generated_at": 1797448535.0135932,
+  "tool": "custody",
+  "payload": {
+    "event": "PostToolUse",
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_01Demo02",
+    "session_id": "3f6c2a91-5d7e-4b8a-9c0d-1e2f3a4b5c6d",
+    "duration_ms": 2501,
+    "declared_scope": null,
+    "status": "unverified",
+    "detail": "no files changed",
+    "changes": {
+      "added": [],
+      "modified": [],
+      "removed": [],
+      "renamed": [],
+      "mode_changed": []
+    },
+    "tool_reported_success": null
+  },
+  "sha256": "41a600198cbb9fea63edee0814884ce45eb30be717e0f69c163cb24cdd0f0fcf"
+}

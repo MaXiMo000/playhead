@@ -49,3 +49,48 @@ def test_batch_flags_out_of_scope_files_like_the_single_endpoint():
 def test_batch_size_is_capped():
     too_many = [_event(i, "s-big") for i in range(MAX_BATCH + 1)]
     assert client.post("/events/batch", json=too_many).status_code == 413
+
+
+def _receipt(i: int, session: str, status: str = "pass") -> dict:
+    return {"session_id": session, "tool_use_id": f"{session}-{i}", "tool_name": "Edit",
+            "ts_start": 1000.5 + i, "ts_end": 1001.5 + i, "file_path": "/repo/a.py",
+            "receipt_status": status, "receipt_detail": "matches what Edit reported writing"}
+
+
+def test_hook_event_and_receipt_merge_in_either_order():
+    client.post("/events/batch", json=[_event(0, "s-merge")])
+    assert client.post("/events/batch", json=[_receipt(0, "s-merge")]).json() == {"created": 0, "existing": 1}
+    client.post("/events", json=_receipt(1, "s-merge", "fail"))
+    client.post("/events", json=_event(1, "s-merge"))
+    for row in client.get("/sessions/s-merge/events").json():
+        # Whichever arrives second only fills what the row lacks.
+        assert (row["file_path"], row["before_content"], row["cwd"]) == ("/repo/a.py", "a", "/repo")
+        assert row["receipt_detail"] == "matches what Edit reported writing"
+    statuses = [r["receipt_status"] for r in client.get("/sessions/s-merge/events").json()]
+    assert statuses == ["pass", "fail"]
+
+
+def test_receipt_status_must_be_one_of_receipts_three():
+    assert client.post("/events", json=_receipt(0, "s-bad", "maybe")).status_code == 422
+
+
+def test_an_older_database_gains_the_new_columns():
+    from sqlalchemy import create_engine, inspect, text
+
+    from app.database import add_missing_columns
+    from app.models import Event
+
+    old = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+    old.close()
+    engine = create_engine(f"sqlite:///{old.name}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE events (id INTEGER PRIMARY KEY, tool_use_id VARCHAR)"))
+        conn.execute(text("INSERT INTO events (tool_use_id) VALUES ('kept')"))
+    add_missing_columns(engine, Event.__table__)
+    add_missing_columns(engine, Event.__table__)  # a second start changes nothing
+    columns = {c["name"] for c in inspect(engine).get_columns("events")}
+    assert {"receipt_status", "receipt_detail", "bash_output"} <= columns
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT tool_use_id FROM events")).scalar() == "kept"
+    engine.dispose()
+    os.unlink(old.name)

@@ -1,0 +1,20 @@
+{
+  "providence_version": 1,
+  "generated_at": 1797448546.022346,
+  "tool": "custody",
+  "payload": {
+    "event": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_use_id": "toolu_01Demo06",
+    "session_id": "3f6c2a91-5d7e-4b8a-9c0d-1e2f3a4b5c6d",
+    "duration_ms": 1100,
+    "declared_scope": [
+      "app/payments.py"
+    ],
+    "status": "fail",
+    "detail": "app/payments.py on disk is not what Edit reported writing -- a partial write, or something else changed it in between",
+    "changed": "modified",
+    "tool_reported_success": true
+  },
+  "sha256": "09af576eb100c33622bde06cd51679d058d05c025adf2ad57bcc45fa70bd6069"
+}

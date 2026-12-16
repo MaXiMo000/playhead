@@ -1,0 +1,20 @@
+{
+  "providence_version": 1,
+  "generated_at": 1797448550.829797,
+  "tool": "custody",
+  "payload": {
+    "event": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_use_id": "toolu_01Demo08",
+    "session_id": "3f6c2a91-5d7e-4b8a-9c0d-1e2f3a4b5c6d",
+    "duration_ms": 905,
+    "declared_scope": [
+      "../infra/deploy.yml"
+    ],
+    "status": "pass",
+    "detail": "../infra/deploy.yml modified on disk, and matches exactly what Edit reported writing",
+    "changed": "modified",
+    "tool_reported_success": true
+  },
+  "sha256": "ade8f0bfb7f0ff07a4e4ef54119a3143132b674ae7089924d9a93cc9aebc6f83"
+}

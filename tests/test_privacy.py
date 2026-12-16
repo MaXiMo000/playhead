@@ -2,12 +2,13 @@
 
 Known secrets are fed through every event type Playhead records (the live
 hook's Edit, Write, Bash and PowerShell; the transcript importer's Edit,
-Write, MultiEdit, Bash and PowerShell), with file contents opted in (the
-worst case) and not, and then every file Playhead wrote is searched for
-them.
+Write, MultiEdit, Bash and PowerShell; receipt's custody-hook and `receipt
+run` records), with file contents opted in (the worst case) and not, and
+then every file Playhead wrote is searched for them.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -18,6 +19,7 @@ import time
 import pytest
 
 from playhead_hook import hook, privacy, store, transcript
+from playhead_hook.receipts import events_from_receipts
 
 # (text an agent might see, the secret inside it that must never be written)
 SHAPED = [
@@ -121,6 +123,24 @@ def _transcript_lines(project: pathlib.Path) -> list[str]:
     ]
 
 
+def _receipt_dir(root: pathlib.Path) -> pathlib.Path:
+    """One custody-hook bundle and one `receipt run` record, with valid hashes,
+    carrying secrets receipt's own redaction would not catch."""
+    root.mkdir()
+    payload = {"tool_name": "Bash", "tool_use_id": "toolu_r", "session_id": "s", "status": "unverified",
+               "detail": SHAPED_TEXT}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    (root / "toolu_r.json").write_text(json.dumps({
+        "providence_version": 1, "generated_at": 1.0, "tool": "custody", "payload": payload,
+        "sha256": hashlib.sha256(canonical.encode()).hexdigest()}))
+    receipt = {"command": ["sh", "-c", "cat .env; " + SHAPED[13][0]], "watch_dir": ".", "stdout": SHAPED_TEXT,
+               "stderr": DOTENV_TEXT, "exit_code": 0, "seconds": 0.1, "status": "pass", "detail": "ok"}
+    (root / "run1.json").write_text(json.dumps({
+        "schema_version": 1, "written_at": 2.0, "receipt": receipt,
+        "sha256": hashlib.sha256(json.dumps(receipt, indent=2, sort_keys=True).encode()).hexdigest()}))
+    return root
+
+
 @pytest.mark.parametrize("record_content", [True, False])
 def test_no_secret_reaches_disk_from_any_event_type(tmp_path, monkeypatch, playhead_home, record_content):
     if record_content:
@@ -129,10 +149,14 @@ def test_no_secret_reaches_disk_from_any_event_type(tmp_path, monkeypatch, playh
     project.mkdir()
     _hook_session(project)
     transcript.spool(transcript.events_from_transcript(_transcript_lines(project)))
+    receipts, _ = events_from_receipts(_receipt_dir(tmp_path / "receipts"))
+    transcript.spool(receipts, prefix="receipt-")
 
     records = _assert_no_secret_under(playhead_home)
     events = {r["tool_use_id"]: r for r in records}
-    assert sorted(events) == ["i1", "i2", "i3", "i4", "i5"] + [f"toolu_{i}" for i in range(5)]
+    assert sorted(events) == (["i1", "i2", "i3", "i4", "i5", "receipt-run1"]
+                              + [f"toolu_{i}" for i in range(5)] + ["toolu_r"])
+    assert [events[i]["receipt_status"] for i in ("toolu_r", "receipt-run1")] == ["unverified", "pass"]
     assert list((playhead_home / "pending").iterdir()) == []
     assert "[REDACTED]" in events["toolu_2"]["bash_command"]
     assert "# settings" in events["toolu_2"]["bash_output"]  # the rest of the output survives

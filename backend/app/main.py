@@ -12,11 +12,12 @@ from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .anomaly import is_out_of_scope
-from .database import Base, engine, get_db
+from .database import Base, add_missing_columns, engine, get_db
 from .middleware import MaxBodySizeMiddleware, SecurityHeadersMiddleware
 from .security import verify_api_key
 
 Base.metadata.create_all(bind=engine)
+add_missing_columns(engine, models.Event.__table__)
 
 app = FastAPI(title="Playhead API")
 
@@ -41,25 +42,32 @@ def health():
     return {"status": "ok"}
 
 
-def _store(event: schemas.EventIn, db: Session) -> tuple[models.Event, bool]:
-    """(row, created). Idempotent on tool_use_id: playhead-sync retries a
-    file that failed to upload, and playhead-import can replay a session
-    twice, so the same event arriving again returns the existing row."""
-    existing = db.scalar(select(models.Event).where(models.Event.tool_use_id == event.tool_use_id))
-    if existing is not None:
-        return existing, False
-    row = models.Event(
+def _merge(row: models.Event, event: schemas.EventIn) -> None:
+    """The same tool_use_id arriving again only fills fields the row lacks.
+    Retried uploads and re-imports change nothing, while the hook's event and
+    receipt's verdict for one call combine into one row in either order."""
+    for field, value in event.model_dump().items():
+        if value is not None and getattr(row, field) is None:
+            setattr(row, field, value)
+    row.is_anomalous = is_out_of_scope(row.cwd, row.file_path, row.tool_name)
+
+
+def _new_row(event: schemas.EventIn) -> models.Event:
+    return models.Event(
         **event.model_dump(),
         is_anomalous=is_out_of_scope(event.cwd, event.file_path, event.tool_name),
     )
-    db.add(row)
-    return row, True
 
 
 @app.post("/events", response_model=schemas.EventOut, status_code=201, dependencies=[Depends(verify_api_key)])
 @limiter.limit("60/minute")
 def create_event(request: Request, event: schemas.EventIn, db: Session = Depends(get_db)):
-    row, _ = _store(event, db)
+    row = db.scalar(select(models.Event).where(models.Event.tool_use_id == event.tool_use_id))
+    if row is None:
+        row = _new_row(event)
+        db.add(row)
+    else:
+        _merge(row, event)
     db.commit()
     db.refresh(row)
     return row
@@ -76,22 +84,22 @@ def create_events(request: Request, events: list[schemas.EventIn], db: Session =
     calls takes seconds rather than minutes at 60 requests a minute."""
     if len(events) > MAX_BATCH:
         raise HTTPException(status_code=413, detail=f"at most {MAX_BATCH} events per batch")
-    # One query for which ids already exist, one insert for the rest, rather
-    # than a lookup and flush per event.
+    # One query for the rows that already exist, one insert for the rest,
+    # rather than a lookup and flush per event.
     ids = [e.tool_use_id for e in events]
-    seen = set(db.scalars(select(models.Event.tool_use_id).where(models.Event.tool_use_id.in_(ids))))
-    rows = []
+    rows = {r.tool_use_id: r for r in db.scalars(
+        select(models.Event).where(models.Event.tool_use_id.in_(ids)))}
+    created = 0
     for event in events:
-        if event.tool_use_id in seen:
-            continue
-        seen.add(event.tool_use_id)  # a repeated id inside one batch is inserted once
-        rows.append(models.Event(
-            **event.model_dump(),
-            is_anomalous=is_out_of_scope(event.cwd, event.file_path, event.tool_name),
-        ))
-    db.add_all(rows)
+        row = rows.get(event.tool_use_id)  # a repeated id inside one batch is inserted once
+        if row is None:
+            rows[event.tool_use_id] = row = _new_row(event)
+            db.add(row)
+            created += 1
+        else:
+            _merge(row, event)
     db.commit()
-    return {"created": len(rows), "existing": len(events) - len(rows)}
+    return {"created": created, "existing": len(events) - created}
 
 
 @app.get("/sessions", response_model=list[schemas.SessionSummary], dependencies=[Depends(verify_api_key)])
