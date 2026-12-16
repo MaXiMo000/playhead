@@ -38,8 +38,7 @@ jobs:
       - run: python -m pytest -q tests
 
   frontend:
-    # tsc -b is part of `npm run build`: the production build broke once on
-    # a type error nobody saw, because nothing ran it.
+    # `npm run build` runs tsc -b, so a type error fails CI.
     runs-on: ubuntu-latest
     defaults:
       run:

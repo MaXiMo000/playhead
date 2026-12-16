@@ -1,5 +1,5 @@
-"""The one dumb heuristic from the plan: a file touched outside the
-session's own working directory is worth flagging. Pure string logic, not
+"""Anomaly heuristic: a file touched outside the session's own working
+directory is worth flagging. Pure string logic, not
 os.path -- these paths describe the *client* machine's filesystem (whatever
 OS the Claude Code session ran on), and the backend may run on a different
 OS entirely, so os.path.abspath()/normpath() would silently reinterpret
@@ -13,8 +13,7 @@ def _normalize(path: str) -> str:
     # case-sensitively would produce false positives for a session that
     # happens to differ only in case from its own cwd. A false negative
     # (missing a real out-of-scope touch) is the safer direction for a
-    # heuristic that must never guess -- see custody's own precedent for
-    # preferring "unverified" over a confident wrong answer.
+    # heuristic that must never guess.
     return path.replace("\\", "/").rstrip("/").lower()
 
 

@@ -89,8 +89,7 @@ def test_cli_spools_events_for_playhead_sync(tmp_path, monkeypatch, capsys, play
 
 
 def test_powershell_is_a_shell_too():
-    """Claude Code's PowerShell tool: same input and result shape as Bash.
-    147 calls in one Windows machine's transcripts were invisible before."""
+    """Claude Code's PowerShell tool: same input and result shape as Bash."""
     events = events_from_transcript([
         _use("p1", "PowerShell", {"command": "Get-ChildItem"}),
         _result("p1", {"stdout": "a.py", "stderr": "", "interrupted": False, "isImage": False}),

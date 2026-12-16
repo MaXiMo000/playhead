@@ -101,8 +101,8 @@ class TestBuildBashEvent(unittest.TestCase):
         self.assertIsNone(event["file_path"])
 
     def test_success_is_always_none_bash_has_no_such_field(self):
-        # Bash's own Output object has no `success` field at all -- confirmed
-        # in custody's README, not guessed -- so this must never invent one.
+        # Bash's own Output object has no `success` field at all, so this
+        # must never invent one.
         event = core.build_bash_event(
             command="rm -rf /tmp/x", tool_use_id="toolu_5", session_id="sess_1",
             cwd="/repo", ts_start=1.0, ts_end=1.5, tool_response={"stdout": "", "stderr": ""},

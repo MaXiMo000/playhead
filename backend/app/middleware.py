@@ -1,8 +1,8 @@
-"""Two small, deliberately dumb middlewares -- neither needs a library.
+"""Two small middlewares; neither needs a library.
 
-MAX_BODY_BYTES exists because an /events POST carries a tool call's full
+MAX_BODY_BYTES exists because an /events POST can carry a tool call's
 before/after file content: the hook already caps that at 2MB on its own
-side (playhead_hook.core.MAX_CONTENT_BYTES), but the API must not trust a
+side (playhead_hook.privacy.MAX_CONTENT_BYTES), but the API must not trust a
 client-side cap it doesn't control -- anyone can POST directly. Checked via
 Content-Length, which every normal HTTP client sends; it will not catch a
 chunked-transfer request with no declared length, but combined with rate

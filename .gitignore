@@ -2,6 +2,8 @@ __pycache__/
 *.pyc
 *.egg-info/
 .env
+.env.*
+!.env.example
 .venv/
 node_modules/
 dist/
@@ -9,3 +11,9 @@ build/
 .DS_Store
 .playhead/
 *.db
+
+# Local-only: internal notes and AI-assistant files
+.dev/
+CLAUDE.md
+CLAUDE.local.md
+.claude/

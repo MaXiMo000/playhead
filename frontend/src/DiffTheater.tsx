@@ -11,13 +11,11 @@ interface Props {
   eventKey: string;
 }
 
-// The single highest-leverage visual moment in Playhead, per the plan: not
-// a static red/green diff table, but insertions/deletions animating in
-// staggered by chunk so the whole edit reads as something that happened,
-// not something you have to parse. diffWordsWithSpace (not diffChars) is
-// used deliberately -- character-level diffing on real code produces noisy,
-// meaningless single-letter fragments; word-level chunks are what a human
-// actually perceives as "the part that changed."
+// Not a static red/green diff table: insertions and deletions animate in,
+// staggered by chunk, so the edit reads as something that happened.
+// diffWordsWithSpace rather than diffChars: character-level diffing on code
+// produces single-letter fragments; word-level chunks are what a reader
+// perceives as "the part that changed."
 export default function DiffTheater({ before, after, eventKey }: Props) {
   const [replayNonce, setReplayNonce] = useState(0);
 

@@ -72,12 +72,12 @@ MAX_BATCH = 100
 @limiter.limit("60/minute")
 def create_events(request: Request, events: list[schemas.EventIn], db: Session = Depends(get_db)):
     """Up to MAX_BATCH events in one request, still under the 5MB body cap
-    and the same rate limit. One event per request made importing a real
-    session (hundreds of tool calls) take minutes at 60/minute."""
+    and the same rate limit, so importing a session of hundreds of tool
+    calls takes seconds rather than minutes at 60 requests a minute."""
     if len(events) > MAX_BATCH:
         raise HTTPException(status_code=413, detail=f"at most {MAX_BATCH} events per batch")
-    # One query for which ids already exist, one insert for the rest -- not a
-    # lookup and flush per event, which took 1m41s for a 544-event session.
+    # One query for which ids already exist, one insert for the rest, rather
+    # than a lookup and flush per event.
     ids = [e.tool_use_id for e in events]
     seen = set(db.scalars(select(models.Event.tool_use_id).where(models.Event.tool_use_id.in_(ids))))
     rows = []

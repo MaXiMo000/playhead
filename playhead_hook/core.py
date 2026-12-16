@@ -41,8 +41,7 @@ def build_edit_event(*, file_path: str, before_content: str | None, tool_name: s
     are read only when content recording is opted into."""
     after_content = read_file_text(file_path) if record_content() else None
     # Claude Code only sends PostToolUse after a tool succeeded (failures are
-    # PostToolUseFailure), and real Edit/Write responses carry no `success`
-    # field -- measured live. Reading .get("success") left every event None.
+    # PostToolUseFailure), and Edit/Write responses carry no `success` field.
     tool_success = tool_response.get("success", True) if isinstance(tool_response, dict) else None
     return {
         "session_id": session_id, "tool_use_id": tool_use_id, "tool_name": tool_name,
@@ -57,9 +56,8 @@ def build_bash_event(*, command: str | None, tool_use_id: str, session_id: str |
                      tool_name: str = "Bash",
                       cwd: str, ts_start: float, ts_end: float, tool_response) -> dict:
     """Bash's own Output object has no `success` field at all -- it's
-    {stdout, stderr, interrupted, isImage} (the same shape custody's README
-    documents) -- so tool_reported_success is always None here, by design,
-    not a gap."""
+    {stdout, stderr, interrupted, isImage} -- so tool_reported_success is
+    always None here."""
     if isinstance(tool_response, dict):
         stdout = tool_response.get("stdout")
         stderr = tool_response.get("stderr")

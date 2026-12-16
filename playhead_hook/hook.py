@@ -18,8 +18,8 @@ import time
 from . import core, store
 from .privacy import record_content
 
-# PowerShell is Claude Code's other shell tool, same input and output as
-# Bash; 147 of the calls in one Windows machine's transcripts.
+# PowerShell is Claude Code's other shell tool, with the same input and
+# output as Bash.
 SHELLS = {"Bash", "PowerShell"}
 WATCHED_TOOLS = {"Edit", "Write"} | SHELLS
 
